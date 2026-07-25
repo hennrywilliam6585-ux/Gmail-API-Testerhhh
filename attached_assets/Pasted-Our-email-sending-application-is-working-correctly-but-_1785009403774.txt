@@ -1,0 +1,52 @@
+Our email sending application is working correctly, but after sending a large number of emails using the Gmail API, users receive the following error:
+
+“Quota exceeded for quota metric ‘Queries’ and limit ‘Units per minute per user’ of service ‘gmail.googleapis.com’.”
+
+I want you to redesign the sending engine to make it production-ready and prevent Gmail API rate limit errors.
+
+Requirements
+
+1. Implement an Email Queue
+    * Do not send all emails immediately.
+    * Every email should be added to a queue.
+    * Process emails sequentially (or with a configurable low concurrency such as 2–5 workers).
+    * The queue must continue automatically until all emails are sent.
+    * Preserve the current progress if a temporary error occurs.
+2. Rate Limiting
+    * Add a configurable delay between Gmail API requests.
+    * Default delay should be 300–500 ms between emails.
+    * Make the delay configurable from the application settings.
+3. Automatic Retry
+    * If Gmail returns a quota/rate-limit error (HTTP 429 or “Quota exceeded”), do not mark the email as failed.
+    * Pause the queue.
+    * Retry the same email using exponential backoff.
+    * Example:
+        * First retry: wait 30 seconds
+        * Second retry: wait 60 seconds
+        * Third retry: wait 120 seconds
+        * Continue increasing up to a reasonable maximum.
+    * Resume sending automatically after the wait.
+4. Do Not Lose Emails
+    * Emails waiting in the queue must never be discarded because of temporary Gmail API quota errors.
+    * Only mark an email as failed after repeated retries or permanent errors.
+5. Queue Controls
+    * Add Pause, Resume, and Stop buttons.
+    * Display:
+        * Total emails
+        * Queued
+        * Sending
+        * Sent
+        * Failed
+        * Remaining
+        * Current sending speed (emails/minute)
+        * Estimated time remaining
+6. Logging
+    * Log every retry with the reason.
+    * Clearly distinguish between temporary errors (retryable) and permanent errors.
+7. Code Quality
+    * Refactor the sending logic without breaking existing features.
+    * Keep Gmail OAuth authentication unchanged.
+    * Keep all current personalization, attachments, templates, and email tracking functionality intact.
+    * Make the queue reusable so other providers (Outlook, SMTP, etc.) can use the same queue system in the future.
+
+The goal is to make the sender reliable for long email campaigns and avoid Gmail API “Quota exceeded” errors by using intelligent queuing, throttling, and automatic retries instead of sending requests as fast as possible.

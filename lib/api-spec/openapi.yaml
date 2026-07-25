@@ -3,20 +3,24 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Gmail API Tester
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Application authentication
+  - name: gmail
+    description: Gmail API operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,310 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: JWT token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: User info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfo"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
+
+  /gmail/credentials:
+    post:
+      operationId: uploadCredentials
+      tags: [gmail]
+      summary: Upload Google OAuth credentials JSON
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialsInput"
+      responses:
+        "200":
+          description: Credentials saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+        "400":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
+
+  /gmail/auth/status:
+    get:
+      operationId: getAuthStatus
+      tags: [gmail]
+      summary: Get Gmail authentication status for a workspace
+      parameters:
+        - name: workspaceId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Auth status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStatus"
+
+  /gmail/auth/start:
+    get:
+      operationId: startAuth
+      tags: [gmail]
+      summary: Start OAuth flow, returns auth URL
+      parameters:
+        - name: workspaceId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Auth URL generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStartResult"
+        "400":
+          description: No credentials loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
+
+  /gmail/auth/exchange:
+    post:
+      operationId: exchangeAuthCode
+      tags: [gmail]
+      summary: Exchange an OAuth authorization code for tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCodeInput"
+      responses:
+        "200":
+          description: Tokens exchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /gmail/auth/logout:
+    post:
+      operationId: logout
+      tags: [gmail]
+      summary: Revoke Gmail token for a workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceInput"
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /gmail/token/info:
+    get:
+      operationId: getTokenInfo
+      tags: [gmail]
+      summary: Get info about the stored OAuth token
+      parameters:
+        - name: workspaceId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Token info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenInfoResult"
+
+  /gmail/test:
+    post:
+      operationId: testConnection
+      tags: [gmail]
+      summary: Test Gmail API connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceInput"
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestResult"
+
+  /gmail/send:
+    post:
+      operationId: sendEmail
+      tags: [gmail]
+      summary: Send a single email via Gmail API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendInput"
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendResult"
+
+  /gmail/campaign/start:
+    post:
+      operationId: startCampaign
+      tags: [gmail]
+      summary: Start a queued email campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignInput"
+      responses:
+        "200":
+          description: Campaign started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignStartResult"
+
+  /gmail/campaign/{campaignId}/pause:
+    post:
+      operationId: pauseCampaign
+      tags: [gmail]
+      summary: Pause a running campaign
+      parameters:
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /gmail/campaign/{campaignId}/resume:
+    post:
+      operationId: resumeCampaign
+      tags: [gmail]
+      summary: Resume a paused campaign
+      parameters:
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /gmail/campaign/{campaignId}/stop:
+    post:
+      operationId: stopCampaign
+      tags: [gmail]
+      summary: Stop a campaign
+      parameters:
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /gmail/bounces:
+    post:
+      operationId: scanBounces
+      tags: [gmail]
+      summary: Scan for bounced emails
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BounceInput"
+      responses:
+        "200":
+          description: Bounce scan result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +342,311 @@ components:
       required:
         - status
 
+    ErrorResult:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    OperationResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+      required:
+        - success
+        - message
+
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required:
+        - username
+        - password
+
+    LoginResult:
+      type: object
+      properties:
+        token:
+          type: string
+        username:
+          type: string
+      required:
+        - token
+        - username
+
+    UserInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+      required:
+        - id
+        - username
+
+    CredentialsInput:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+        credentials:
+          type: object
+      required:
+        - workspaceId
+        - credentials
+
+    WorkspaceInput:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+      required:
+        - workspaceId
+
+    AuthStatus:
+      type: object
+      properties:
+        authenticated:
+          type: boolean
+        hasCredentials:
+          type: boolean
+      required:
+        - authenticated
+        - hasCredentials
+
+    AuthStartResult:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+
+    AuthCodeInput:
+      type: object
+      properties:
+        code:
+          type: string
+        workspaceId:
+          type: string
+      required:
+        - code
+        - workspaceId
+
+    TokenInfoResult:
+      type: object
+      properties:
+        email:
+          type: string
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+      required:
+        - email
+        - logs
+
+    TestResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        details:
+          type: object
+          properties:
+            email:
+              type: string
+            messagesTotal:
+              type: ["integer", "null"]
+          required:
+            - email
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+      required:
+        - success
+        - message
+        - logs
+
+    SendInput:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+        from:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        to:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        attachmentBase64:
+          type: ["string", "null"]
+        attachmentFilename:
+          type: ["string", "null"]
+      required:
+        - workspaceId
+        - from
+        - to
+
+    SendResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        messageId:
+          type: ["string", "null"]
+        httpStatus:
+          type: integer
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+      required:
+        - success
+        - httpStatus
+        - logs
+
+    RecipientInput:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+      required:
+        - email
+
+    CampaignInput:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+        from:
+          type: string
+        senderDisplayName:
+          type: ["string", "null"]
+        subject:
+          type: string
+        body:
+          type: ["string", "null"]
+        bodyLines:
+          type: ["array", "null"]
+          items:
+            type: string
+        perRecipientBody:
+          type: ["object", "null"]
+        pdfHtml:
+          type: ["string", "null"]
+        attachmentFormat:
+          type: string
+          enum: [pdf, docx, xlsx, pptx]
+        filenameTemplate:
+          type: ["string", "null"]
+        filenameLines:
+          type: ["array", "null"]
+          items:
+            type: string
+        recipients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipientInput"
+        workers:
+          type: integer
+          minimum: 1
+          maximum: 5
+        delayMs:
+          type: integer
+          minimum: 0
+          maximum: 30000
+      required:
+        - workspaceId
+        - from
+        - recipients
+
+    CampaignStartResult:
+      type: object
+      properties:
+        campaignId:
+          type: string
+      required:
+        - campaignId
+
+    BounceInput:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+        recipients:
+          type: ["array", "null"]
+          items:
+            type: string
+      required:
+        - workspaceId
+
+    BounceResult:
+      type: object
+      properties:
+        bounced:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              subject:
+                type: string
+              receivedAt:
+                type: string
+            required:
+              - email
+              - subject
+              - receivedAt
+        count:
+          type: integer
+        scanned:
+          type: integer
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+      required:
+        - bounced
+        - count
+        - scanned
+        - logs
+
+    LogEntry:
+      type: object
+      properties:
+        level:
+          type: string
+          enum: [info, success, error, warning, debug]
+        message:
+          type: string
+        timestamp:
+          type: string
+      required:
+        - level
+        - message
+        - timestamp

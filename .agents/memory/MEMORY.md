@@ -1,0 +1,2 @@
+- [Gmail Sender architecture](gmail-sender-arch.md) — JWT auth + file-based OAuth tokens + in-memory queue; no admin panel; single workspaceId="default"
+- [Orval looseObject patch](orval-looseobject.md) — orval v8 emits zod.looseObject (zod v4) for open-object schemas; fixed with a sed post-process step in api-spec/package.json codegen script
