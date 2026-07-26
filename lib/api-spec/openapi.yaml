@@ -433,8 +433,12 @@ components:
       properties:
         url:
           type: string
+        redirectUri:
+          type: string
+          description: The redirect URI used for the OAuth flow. Must be registered in Google Cloud Console.
       required:
         - url
+        - redirectUri
 
     AuthCodeInput:
       type: object

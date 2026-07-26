@@ -144,18 +144,45 @@ function clearToken(userId: number, workspaceId: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// OAuth2 helper
+// OAuth2 helpers
 // ---------------------------------------------------------------------------
-function createOAuth2Client(credentials: OAuthCredentials) {
-  const redirectUri = "postmessage"; // handled by frontend
-  const actualRedirectUri = credentials.redirect_uris.find((u) =>
-    u.includes("localhost") || u.includes("127.0.0.1")
-  ) ?? credentials.redirect_uris[0] ?? redirectUri;
 
+/**
+ * Return the canonical OAuth redirect URI for this deployment.
+ * Uses the Replit dev domain so Google can redirect back to the app.
+ */
+function getOAuthRedirectUri(): string {
+  // REPLIT_DOMAINS / REPLIT_DEV_DOMAIN are always set in a Replit environment.
+  const raw = process.env.REPLIT_DEV_DOMAIN ?? process.env.REPLIT_DOMAINS ?? "";
+  const domain = raw.split(",")[0].trim();
+  if (domain) {
+    return `https://${domain}/callback`;
+  }
+  // Local development fallback
+  return "http://localhost:3000/callback";
+}
+
+/**
+ * Detect the credential type.
+ * Google Desktop credentials have an "installed" key.
+ * Web Application credentials have a "web" key.
+ */
+function getCredentialType(raw: Record<string, unknown>): "web" | "installed" | "unknown" {
+  if (raw.web) return "web";
+  if (raw.installed) return "installed";
+  return "unknown";
+}
+
+/**
+ * Create an OAuth2 client.
+ * When redirectUri is omitted, falls back to the Replit-hosted callback URL.
+ * Do NOT pass credentials.redirect_uris here — those may be localhost Desktop URIs.
+ */
+function createOAuth2Client(credentials: OAuthCredentials, redirectUri?: string) {
   return new google.auth.OAuth2(
     credentials.client_id,
     credentials.client_secret,
-    actualRedirectUri,
+    redirectUri ?? getOAuthRedirectUri(),
   );
 }
 
@@ -718,21 +745,52 @@ router.get("/auth/start", requireAuth, (req: Request, res: Response) => {
     return;
   }
 
-  const oauth2Client = createOAuth2Client(credentials);
+  // Detect credential type — Desktop credentials redirect to localhost and are
+  // not supported in a hosted web application.
+  try {
+    const rawFile = fs.readFileSync(credPath(req.user!.id, workspaceId), "utf8");
+    const raw = JSON.parse(rawFile) as Record<string, unknown>;
+    const credType = getCredentialType(raw);
+    if (credType === "installed") {
+      res.status(400).json({
+        error:
+          "Desktop OAuth credentials ('installed' type) are not supported in a hosted web application. " +
+          "Please create a Web Application OAuth 2.0 client in Google Cloud Console and upload that credentials JSON instead.",
+      });
+      return;
+    }
+  } catch {
+    // If we can't read the file, proceed — loadCredentials already validated the shape.
+  }
+
+  // Use the hosted Replit redirect URI — this must match what is registered
+  // in Google Cloud Console under "Authorized redirect URIs".
+  const redirectUri = getOAuthRedirectUri();
+  const oauth2Client = createOAuth2Client(credentials, redirectUri);
+
   const url = oauth2Client.generateAuthUrl({
     access_type: "offline",
-    scope: ["https://www.googleapis.com/auth/gmail.send", "https://www.googleapis.com/auth/gmail.readonly"],
+    scope: [
+      "https://www.googleapis.com/auth/gmail.send",
+      "https://www.googleapis.com/auth/gmail.readonly",
+    ],
     prompt: "consent",
     state: workspaceId,
+    redirect_uri: redirectUri,
   });
-  res.json({ url });
+
+  res.json({ url, redirectUri });
 });
 
 // ---------------------------------------------------------------------------
 // POST /api/gmail/auth/exchange
 // ---------------------------------------------------------------------------
 router.post("/auth/exchange", requireAuth, async (req: Request, res: Response) => {
-  const { code, workspaceId } = req.body as { code?: string; workspaceId?: string };
+  const { code, workspaceId, redirectUri } = req.body as {
+    code?: string;
+    workspaceId?: string;
+    redirectUri?: string;
+  };
   const logs: LogEntry[] = [];
 
   if (!code) {
@@ -753,8 +811,15 @@ router.post("/auth/exchange", requireAuth, async (req: Request, res: Response) =
     return;
   }
 
+  // The redirect_uri used in getToken MUST match the one used in generateAuthUrl.
+  // Accept it from the client (which received it from startAuth), falling back to
+  // the server-computed value so the exchange always works even if the client
+  // doesn't send it.
+  const resolvedRedirectUri = redirectUri?.trim() || getOAuthRedirectUri();
+  logs.push(log("info", `Using redirect_uri: ${resolvedRedirectUri}`));
+
   try {
-    const oauth2Client = createOAuth2Client(credentials);
+    const oauth2Client = createOAuth2Client(credentials, resolvedRedirectUri);
     logs.push(log("info", "Exchanging authorization code for tokens…"));
     const { tokens } = await oauth2Client.getToken(code);
     saveToken(req.user!.id, workspaceId, tokens);

@@ -251,7 +251,7 @@ export function Home() {
 
   const { refetch: startAuth, isFetching: isStartingAuth } = useStartAuth(
     { workspaceId: WORKSPACE_ID },
-    { query: { enabled: false } },
+    { query: { enabled: false, queryKey: getStartAuthQueryKey({ workspaceId: WORKSPACE_ID }) } },
   );
 
   const logoutMutation = useLogout({
@@ -288,7 +288,7 @@ export function Home() {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const json = JSON.parse(e.target?.result as string) as unknown;
+          const json = JSON.parse(e.target?.result as string) as Record<string, unknown>;
           uploadCreds.mutate({ data: { workspaceId: WORKSPACE_ID, credentials: json } });
         } catch {
           toast({ title: "Invalid JSON file", variant: "destructive" });
@@ -302,7 +302,7 @@ export function Home() {
   const handleCredentialsPaste = useCallback(async () => {
     try {
       const text = await navigator.clipboard.readText();
-      const json = JSON.parse(text) as unknown;
+      const json = JSON.parse(text) as Record<string, unknown>;
       uploadCreds.mutate({ data: { workspaceId: WORKSPACE_ID, credentials: json } });
     } catch {
       toast({ title: "Clipboard does not contain valid JSON", variant: "destructive" });
@@ -718,6 +718,12 @@ export function Home() {
                         onClick={async () => {
                           const res = await startAuth();
                           if (res.data?.url) {
+                            // Store the redirect URI so the /callback page can
+                            // pass it back to the exchange endpoint — Google
+                            // requires it to match the value used in generateAuthUrl.
+                            if (res.data.redirectUri) {
+                              localStorage.setItem("oauth_redirect_uri", res.data.redirectUri);
+                            }
                             window.open(res.data.url, "_blank", "width=600,height=700");
                             setIsPolling(true);
                           }

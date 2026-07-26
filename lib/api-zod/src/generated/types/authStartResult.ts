@@ -8,4 +8,6 @@
 
 export interface AuthStartResult {
   url: string;
+  /** The redirect URI used for the OAuth flow. Must be registered in Google Cloud Console. */
+  redirectUri: string;
 }

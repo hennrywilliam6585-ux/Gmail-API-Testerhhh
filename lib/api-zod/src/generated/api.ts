@@ -81,7 +81,8 @@ export const StartAuthQueryParams = zod.object({
 })
 
 export const StartAuthResponse = zod.object({
-  "url": zod.string()
+  "url": zod.string(),
+  "redirectUri": zod.string().describe('The redirect URI used for the OAuth flow. Must be registered in Google Cloud Console.')
 })
 
 

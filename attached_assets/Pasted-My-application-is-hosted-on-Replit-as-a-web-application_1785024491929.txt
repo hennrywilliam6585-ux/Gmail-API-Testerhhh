@@ -1,0 +1,67 @@
+My application is hosted on Replit as a **web application**, but the Google OAuth flow is behaving like a **Desktop OAuth application**.
+
+### Current problem
+
+When I upload a **Desktop OAuth Client JSON** and click **Connect**, Google authentication succeeds, but after selecting a Google account it redirects to:
+
+`http://localhost/?state=...&code=...`
+
+The browser then shows:
+
+`ERR_CONNECTION_REFUSED`
+
+This indicates the application is using a Desktop OAuth redirect instead of a web callback.
+
+When I upload a **Web Application OAuth Client JSON**, Google returns:
+
+* Error 400: `invalid_request`
+* `origin parameter is required`
+
+This suggests the web OAuth flow is not implemented correctly.
+
+### Your task
+
+Please inspect the entire authentication system and fix it properly.
+
+Requirements:
+
+1. Detect whether the uploaded OAuth JSON is a **Desktop** client or a **Web Application** client.
+2. If it is a Desktop client, either:
+
+   * reject it with a clear message explaining that Desktop OAuth is not supported in a hosted Replit web app, **or**
+   * automatically convert the flow to the correct web implementation if possible.
+3. Implement the correct **Google Web OAuth 2.0 Authorization Code Flow**.
+4. Remove every hardcoded `http://localhost` redirect from the project.
+5. Use the hosted Replit URL for OAuth.
+6. Create or use a proper callback endpoint in the application.
+7. Ensure the callback route exists and does not return 404.
+8. Ensure the OAuth request includes the correct:
+
+   * `redirect_uri`
+   * `origin` (when required)
+   * scopes
+   * state
+9. Verify that after login Google redirects back to the application instead of localhost.
+10. Search the entire codebase for:
+
+    * `localhost`
+    * `127.0.0.1`
+    * `redirect_uri`
+    * `OAuth2Client`
+    * `generateAuthUrl`
+    * `callback`
+    * `googleapis`
+    * `google-auth-library`
+11. Fix every location that still assumes a Desktop OAuth flow.
+12. Tell me the exact **Authorized JavaScript Origin** and **Authorized Redirect URI** that I must add to Google Cloud Console.
+13. Verify the complete authentication flow end-to-end before considering the task complete.
+
+### Deliverables
+
+After making the changes, provide:
+
+* The exact callback URL.
+* The exact Google Cloud Console configuration.
+* Which files were modified.
+* A brief explanation of why the application was redirecting to `http://localhost`.
+* Confirmation that the application now works entirely as a hosted Replit web application without using localhost.

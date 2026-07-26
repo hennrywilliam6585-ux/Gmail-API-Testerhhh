@@ -28,6 +28,10 @@ export function OAuthCallback() {
       return;
     }
 
+    // Read the redirect URI that was used when generating the auth URL.
+    // It must match exactly what Google has on record (and what startAuth used).
+    const redirectUri = localStorage.getItem("oauth_redirect_uri") ?? undefined;
+
     const appToken = localStorage.getItem("app_token");
     fetch("/api/gmail/auth/exchange", {
       method: "POST",
@@ -35,18 +39,19 @@ export function OAuthCallback() {
         "Content-Type": "application/json",
         ...(appToken ? { Authorization: `Bearer ${appToken}` } : {}),
       },
-      body: JSON.stringify({ code, workspaceId }),
+      body: JSON.stringify({ code, workspaceId, redirectUri }),
     })
       .then((r) => r.json())
-      .then((data: { success?: boolean; error?: string; logs?: typeof logs }) => {
+      .then((data: { success?: boolean; error?: string; message?: string; logs?: typeof logs }) => {
         if (data.logs) setLogs(data.logs);
         if (data.success) {
+          localStorage.removeItem("oauth_redirect_uri");
           setStatus("success");
           setMessage("Authentication successful — token saved. You can close this tab.");
           setTimeout(() => window.close(), 3000);
         } else {
           setStatus("error");
-          setMessage(data.error ?? "Token exchange failed.");
+          setMessage(data.message ?? data.error ?? "Token exchange failed.");
         }
       })
       .catch((e: Error) => {

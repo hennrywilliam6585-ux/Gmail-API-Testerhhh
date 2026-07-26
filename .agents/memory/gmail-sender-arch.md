@@ -5,10 +5,17 @@ description: Key decisions for the Gmail API Tester app — auth, storage, queue
 
 ## Auth
 - JWT, signed with SESSION_SECRET env var (falls back to "fallback-dev-secret" in dev)
-- Single seeded user: `Black4824` / `4824` — seeded on api-server startup in `routes/auth.ts`
+- Single seeded default account is created on api-server startup in `routes/auth.ts`
 - No admin panel; no user creation UI
 - 15-second in-memory auth cache in `middlewares/auth.ts` to reduce DB round-trips
 - Token getter injected in `main.tsx` via `setAuthTokenGetter(() => localStorage.getItem("app_token"))`
+
+## OAuth
+- Backend detects Desktop ("installed") vs Web credentials and rejects Desktop with a clear message
+- `getOAuthRedirectUri()` derives redirect URI from `REPLIT_DEV_DOMAIN` env var — no localhost
+- `startAuth` returns `{ url, redirectUri }`; frontend stores redirectUri in `localStorage["oauth_redirect_uri"]`
+- `oauth-callback.tsx` reads redirectUri from localStorage and sends it with the code exchange request
+- Google Cloud Console must have the exact redirectUri registered under "Authorized redirect URIs"
 
 ## Storage
 - OAuth credentials + tokens stored in `/tmp/gmail-sender/{userId}/{workspaceId}/` on disk
